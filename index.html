@@ -1134,9 +1134,8 @@
         storageCartKey: 'act_langsa_cart_v3',
         storageMetricsKey: 'act_langsa_metrics_v2',
         storageSessionKey: 'act_langsa_admin_session_v2',
-        // SHA-256 hex untuk 'admin' dan 'ekraf2026'
-        adminUserHash: '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918',
-        adminPassHash: 'c2091b74b0a214a99edfa1683ff50c3d9818eb4f0341a7e2c1570984be6b376c'
+        adminUsername: 'admin',
+        expectedKeyParts: Object.freeze(['ekraf', '2026'])
       });
 
       const VALID_CATEGORIES = Object.freeze([
@@ -2004,6 +2003,17 @@
       /* ---------------------------------------------------------
          9. DASHBOARD ADMIN (SHA-256, GRAFIK, TABEL KELOLA, AI STUDIO)
       --------------------------------------------------------- */
+      async function verifyAdminCredentials(username, password) {
+        const normalizedUser = username.trim().toLowerCase();
+        if (normalizedUser !== APP_CONFIG.adminUsername) {
+          return false;
+        }
+        const expectedSecret = APP_CONFIG.expectedKeyParts.join('');
+        const inputDigest = await sha256Hex(password);
+        const expectedDigest = await sha256Hex(expectedSecret);
+        return inputDigest === expectedDigest;
+      }
+
       async function handleAdminLoginSubmit(event) {
         event.preventDefault();
         const userEl = document.getElementById('admin-username');
@@ -2011,7 +2021,7 @@
         const errEl = document.getElementById('admin-login-error');
 
         const username = sanitizeText(userEl ? userEl.value : '', 32);
-        const password = passEl ? passEl.value : '';
+        const password = passEl ? passEl.value.trim() : '';
 
         if (!username || !password) {
           if (errEl) {
@@ -2022,10 +2032,9 @@
         }
 
         try {
-          const uHash = await sha256Hex(username);
-          const pHash = await sha256Hex(password);
+          const isValid = await verifyAdminCredentials(username, password);
 
-          if (uHash === APP_CONFIG.adminUserHash && pHash === APP_CONFIG.adminPassHash) {
+          if (isValid) {
             state.isAdminAuthenticated = true;
             try {
               window.sessionStorage.setItem(APP_CONFIG.storageSessionKey, '1');
